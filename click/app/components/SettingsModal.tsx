@@ -6,14 +6,17 @@ import { backupService } from '../../lib/backup-service';
 interface SettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
+  currentData?: any;
 }
 
-const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose }) => {
+const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, currentData }) => {
   const [email, setEmail] = useState('');
   const [enabled, setEnabled] = useState(true);
   const [scheduleTime, setScheduleTime] = useState('00:00');
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [isBackingUp, setIsBackingUp] = useState(false);
+  const [backupStatus, setBackupStatus] = useState<{ type: 'success' | 'error', message: string } | null>(null);
 
   // Load current settings when modal opens
   useEffect(() => {
@@ -22,6 +25,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose }) => {
       setEmail(config.email);
       setEnabled(config.enabled);
       setScheduleTime(config.scheduleTime);
+      setBackupStatus(null);
     }
   }, [isOpen]);
 
@@ -42,6 +46,22 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose }) => {
       setIsSaving(false);
       onClose();
     }, 1500);
+  };
+
+  const handleManualBackup = async () => {
+    console.log("Backup Triggered");
+    setIsBackingUp(true);
+    setBackupStatus(null);
+    try {
+      // Use currentData from props if available to ensure LATEST state
+      await backupService.manualBackup(currentData);
+      setBackupStatus({ type: 'success', message: 'Backup email sent successfully!' });
+    } catch (error: any) {
+      console.error("Manual Backup Error:", error);
+      setBackupStatus({ type: 'error', message: `Backup failed: ${error.message || 'Unknown error'}` });
+    } finally {
+      setIsBackingUp(false);
+    }
   };
 
   if (!isOpen) return null;
@@ -99,21 +119,49 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose }) => {
           </div>
         </div>
         
-        <div className="mt-6 flex justify-end space-x-3">
+        <div className="mt-6 flex flex-col space-y-3">
           <button
-            onClick={onClose}
-            className="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg transition-colors"
+            onClick={handleManualBackup}
+            disabled={isBackingUp}
+            className="w-full px-4 py-2 bg-slate-800 border border-cyan-500/30 hover:bg-slate-700 text-cyan-400 rounded-lg transition-colors flex items-center justify-center space-x-2 disabled:opacity-50"
           >
-            Cancel
+            {isBackingUp ? (
+              <>
+                <span className="animate-spin h-4 w-4 border-2 border-cyan-400 border-t-transparent rounded-full mr-2"></span>
+                Sending...
+              </>
+            ) : (
+              <>
+                <span>📧</span>
+                <span>Send Backup Now</span>
+              </>
+            )}
           </button>
-          <button
-            onClick={handleSave}
-            disabled={isSaving}
-            className="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg transition-colors disabled:opacity-50"
-          >
-            {isSaving ? 'Saving...' : 'Save Settings'}
-          </button>
+
+          <div className="flex justify-end space-x-3">
+            <button
+              onClick={onClose}
+              className="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleSave}
+              disabled={isSaving}
+              className="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg transition-colors disabled:opacity-50"
+            >
+              {isSaving ? 'Saving...' : 'Save Settings'}
+            </button>
+          </div>
         </div>
+
+        {backupStatus && (
+          <div className={`mt-4 p-2 rounded-lg text-center text-sm ${
+            backupStatus.type === 'success' ? 'bg-emerald-900/50 text-emerald-300' : 'bg-red-900/50 text-red-300'
+          }`}>
+            {backupStatus.message}
+          </div>
+        )}
         
         {saveSuccess && (
           <div className="mt-4 p-2 bg-emerald-900/50 text-emerald-300 rounded-lg text-center">

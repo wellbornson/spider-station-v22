@@ -3078,6 +3078,17 @@ export default function ClickDashboard() {
         <SettingsModal
           isOpen={showSettingsModal}
           onClose={() => setShowSettingsModal(false)}
+          currentData={{
+            masterData,
+            blockList,
+            adminPin,
+            themeIndex,
+            uiScale,
+            serialSize,
+            generatorLogs,
+            teaLogs,
+            cafeItems
+          }}
         />
 
         {/* ── SMART MUNSHI PANEL (FIXED BOTTOM RIGHT) ── */}

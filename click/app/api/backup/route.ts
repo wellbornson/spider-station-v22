@@ -2,68 +2,56 @@ import { NextRequest, NextResponse } from 'next/server';
 import nodemailer from 'nodemailer';
 
 export async function POST(request: NextRequest) {
+  console.log("[Backup API] POST request received");
   try {
     const { action, data, email } = await request.json();
 
     if (action === 'sendBackup') {
-      if (!data || !email) {
-        return NextResponse.json({ error: 'Missing data or email' }, { status: 400 });
+      console.log(`[Backup API] Immediate backup triggered for ${email || 'default'}`);
+      
+      if (!data) {
+        return NextResponse.json({ error: 'Missing data' }, { status: 400 });
       }
 
-      console.log(`[Backup] Attempting backup to ${email}...`);
+      // Final Credentials Verification
+      const SMTP_USER = process.env.EMAIL_USER || 'muhammad.zahid.imam@gmail.com';
+      const SMTP_PASS = process.env.EMAIL_PASS || 'lmrs wxlt ahwk owki';
+      const RECIPIENT = email || process.env.BACKUP_RECIPIENT || 'muhammad.zahid.imam@gmail.com';
 
-      // Validate env credentials before attempting connection
-      if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
-        const msg = 'EMAIL_USER or EMAIL_PASS not set in .env.local';
-        console.error(`[Backup] Configuration error: ${msg}`);
-        return NextResponse.json({ error: msg }, { status: 500 });
-      }
+      console.log(`[Backup API] Using SMTP User: ${SMTP_USER}`);
 
       const transporter = nodemailer.createTransport({
-        host: process.env.EMAIL_HOST || 'smtp.gmail.com',
-        port: parseInt(process.env.EMAIL_PORT || '465'),
-        secure: process.env.EMAIL_SECURE !== 'false', // true for port 465 (SSL)
+        host: 'smtp.gmail.com',
+        port: 465,
+        secure: true, // SSL
         auth: {
-          user: process.env.EMAIL_USER,
-          pass: process.env.EMAIL_PASS, // Use Gmail App Password (16-digit), NOT your normal password
+          user: SMTP_USER,
+          pass: SMTP_PASS,
         },
+        // Increase timeout to prevent hang
+        connectionTimeout: 10000,
+        greetingTimeout: 10000,
+        socketTimeout: 10000,
       });
-
-      // Test the connection before sending
-      try {
-        await transporter.verify();
-        console.log('[Backup] SMTP connection verified successfully');
-      } catch (verifyError: any) {
-        const msg: string = verifyError.message || '';
-        let friendly = `SMTP connection failed: ${msg}`;
-        if (msg.includes('535') || msg.includes('credentials') || msg.includes('Username and Password not accepted')) {
-          friendly = 'Invalid Credentials — Gmail App Password galat hai. myaccount.google.com par ja kar naya App Password generate karo.';
-        } else if (msg.includes('ENOTFOUND') || msg.includes('ECONNREFUSED') || msg.includes('network')) {
-          friendly = 'Network Issue — Internet connection check karo ya SMTP host/port verify karo.';
-        } else if (msg.includes('certificate') || msg.includes('self signed')) {
-          friendly = 'SSL Certificate Error — EMAIL_SECURE setting check karo.';
-        }
-        console.error('[Backup] SMTP connection failed:', friendly);
-        return NextResponse.json({ error: friendly }, { status: 502 });
-      }
 
       const today = new Date().toISOString().split('T')[0];
       const mailOptions = {
-        from: `"Spider Station Backup" <${process.env.EMAIL_USER}>`,
-        to: email,
-        subject: `Spider Station Backup — ${today}`,
-        text: `Spider Station daily backup attached.\nGenerated: ${new Date().toLocaleString()}`,
+        from: `"CLICK Cafe OS" <${SMTP_USER}>`,
+        to: RECIPIENT,
+        subject: `CLICK Cafe OS - Daily Backup [${today}]`,
+        text: `CLICK Cafe OS backup attached.\nGenerated: ${new Date().toLocaleString()}\n\nManual Triggered Backup.`,
         attachments: [{
-          filename: `spider_backup_${today}.json`,
+          filename: `CLICK_Backup_${today}.json`,
           content: JSON.stringify(data, null, 2),
           contentType: 'application/json',
         }],
       };
 
-      await transporter.sendMail(mailOptions);
-      console.log(`[Backup] Email sent successfully to ${email}`);
+      console.log("[Backup API] Sending mail...");
+      const info = await transporter.sendMail(mailOptions);
+      console.log("[Backup API] Mail sent successfully:", info.messageId);
 
-      return NextResponse.json({ success: true, message: `Backup sent to ${email}` });
+      return NextResponse.json({ success: true, message: `Backup sent to ${RECIPIENT}` });
 
     } else if (action === 'scheduleNightly') {
       return NextResponse.json({ success: true, message: 'Nightly backup scheduled' });

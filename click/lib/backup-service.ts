@@ -30,7 +30,7 @@ export class BackupService {
     this.config = {
       email: typeof window !== 'undefined' ? localStorage.getItem('backup_email') || 'muhammad.zahid.imam@gmail.com' : 'muhammad.zahid.imam@gmail.com',
       enabled: true,
-      scheduleTime: '00:00' // 12:00 AM
+      scheduleTime: '01:00' // 1:00 AM
     };
 
     // Initialize the scheduled backup
@@ -174,8 +174,18 @@ export class BackupService {
   }
 
   // Manual backup function — throws on failure so UI can show the real error
-  public async manualBackup(): Promise<void> {
-    const backupData = await this.createBackupData();
+  public async manualBackup(manualData?: any): Promise<void> {
+    const backupData = manualData ? {
+      masterData: manualData.masterData || {},
+      archivedData: manualData.archivedData || [],
+      blockList: manualData.blockList || [],
+      adminPin: manualData.adminPin || '7860',
+      themeIndex: manualData.themeIndex !== undefined ? manualData.themeIndex : 8,
+      generatorLogs: manualData.generatorLogs || [],
+      teaLogs: manualData.teaLogs || [],
+      timestamp: new Date().toISOString()
+    } : await this.createBackupData();
+    
     await this.sendBackupViaEmail(backupData); // let errors propagate to caller
   }
 

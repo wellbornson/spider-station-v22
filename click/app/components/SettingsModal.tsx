@@ -64,6 +64,41 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, currentD
     }
   };
 
+  const handleRestore = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    // Safety Warning
+    const confirmed = window.confirm("Kya aap purana data wapis lana chahte hain? This will replace all current data with the backup data.");
+    if (!confirmed) {
+      event.target.value = '';
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      try {
+        const content = e.target?.result as string;
+        const backupData = JSON.parse(content);
+        
+        const success = await backupService.nuclearRestore(backupData);
+        
+        if (success) {
+          alert("Data restored successfully! Software will now refresh.");
+          window.location.reload();
+        } else {
+          alert("Restore failed. Please ensure the file is a valid Spider Station backup.");
+        }
+      } catch (error) {
+        console.error("Restore error:", error);
+        alert("Failed to parse the backup file.");
+      } finally {
+        event.target.value = '';
+      }
+    };
+    reader.readAsText(file);
+  };
+
   if (!isOpen) return null;
 
   return (
@@ -138,7 +173,24 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, currentD
             )}
           </button>
 
-          <div className="flex justify-end space-x-3">
+          <div className="relative">
+            <input
+              type="file"
+              accept=".json"
+              onChange={handleRestore}
+              className="hidden"
+              id="restore-upload"
+            />
+            <label
+              htmlFor="restore-upload"
+              className="w-full px-4 py-2 bg-slate-800 border border-emerald-500/30 hover:bg-slate-700 text-emerald-400 rounded-lg transition-colors flex items-center justify-center space-x-2 cursor-pointer"
+            >
+              <span>📥</span>
+              <span>Import History (JSON)</span>
+            </label>
+          </div>
+
+          <div className="flex justify-end space-x-3 pt-2">
             <button
               onClick={onClose}
               className="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg transition-colors"

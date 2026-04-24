@@ -279,6 +279,66 @@ export class BackupService {
     }
   }
 
+  // Nuclear Restore - Overwrites EVERYTHING with backup data
+  public async nuclearRestore(backupData: any): Promise<boolean> {
+    try {
+      // Basic validation
+      if (!backupData || !backupData.masterData || !backupData.timestamp) {
+        console.error('Invalid backup data for nuclear restore');
+        return false;
+      }
+
+      // 1. Clear relevant keys
+      const keysToWipe = [
+        'CLICK_CAFE_DB_V2',
+        'cafe_inventory_data',
+        'CLICK_CAFE_DB_V1',
+        'CLICK_NET_SALES',
+        'CLICK_SELECTED_DATE',
+        'CLICK_CAFE_USERS',
+        'CLICK_CAFE_WORKERS',
+        'CLICK_CAFE_EXPENSES',
+        'CLICK_CAFE_DASHBOARD',
+        'spider_station_auth',
+        'spider_station_auth_v2',
+        'admin_pin',
+        'CLICK_ADMIN_PIN',
+      ];
+
+      // Also wipe monthly records
+      Object.keys(localStorage).forEach(k => {
+        if (k.startsWith('HISAB_DATA_') || k.startsWith('UDHAR_DATA_') || k.startsWith('CLICK_')) {
+          if (k !== 'CLICK_HANDOVER_PRODUCTION_READY_V1' && k !== 'backup_email') {
+             keysToWipe.push(k);
+          }
+        }
+      });
+
+      keysToWipe.forEach(k => localStorage.removeItem(k));
+
+      // 2. Set the main DB key from backup
+      const restoredData = {
+        masterData: backupData.masterData,
+        archivedData: backupData.archivedData || [],
+        blockList: backupData.blockList || [],
+        adminPin: backupData.adminPin || '7860',
+        themeIndex: backupData.themeIndex !== undefined ? backupData.themeIndex : 8,
+        generatorLogs: backupData.generatorLogs || [],
+        teaLogs: backupData.teaLogs || [],
+      };
+
+      localStorage.setItem('CLICK_CAFE_DB_V2', JSON.stringify(restoredData));
+      
+      // Ensure production flag is set so we don't trigger factory reset on reload
+      localStorage.setItem('CLICK_HANDOVER_PRODUCTION_READY_V1', '1');
+
+      return true;
+    } catch (error) {
+      console.error('Error during nuclear restore:', error);
+      return false;
+    }
+  }
+
   // Update email configuration
   public updateConfig(config: Partial<BackupConfig>): void {
     this.config = { ...this.config, ...config };
